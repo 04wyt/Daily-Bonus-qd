@@ -6,26 +6,18 @@
 import os
 import time
 
-import requests
+from curl_cffi import requests as cffi_requests
 
 from checkin import net
 
 # cookies
-COOKIES = os.environ.get("BILIBILI_COOKIES")
-SESSION = requests.Session()
+RAW_COOKIES = os.environ.get("BILIBILI_COOKIES")
+SESSION = cffi_requests.Session()
 msg = []
 
 # Extract only needed cookies
 NEEDED_KEYS = ["SESSDATA", "DedeUserID"]
-_cookie_parts = []
-if COOKIES:
-    for pair in COOKIES.split(";"):
-        pair = pair.strip()
-        for key in NEEDED_KEYS:
-            if pair.startswith(f"{key}="):
-                _cookie_parts.append(pair)
-                break
-COOKIES = "; ".join(_cookie_parts)
+COOKIES, COOKIES_MATCHED = net.filter_cookies(RAW_COOKIES, NEEDED_KEYS)
 
 BASE_URL = "https://api.bilibili.com"
 
@@ -48,13 +40,13 @@ HEADERS = {
 def visit_homepage():
     """Visit bilibili.com homepage to trigger the automatic daily coin reward."""
     url = "https://www.bilibili.com/"
-    SESSION.get(url, headers=HEADERS)
+    SESSION.get(url, headers=HEADERS, impersonate="chrome")
 
 
 def get_nav():
     """Get account info and trigger login visit."""
     url = f"{BASE_URL}/x/web-interface/nav"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
     obj = r.json()
 
     global msg
@@ -73,7 +65,7 @@ def get_nav():
 def get_coins():
     """Get coin balance from account.bilibili.com."""
     url = "https://account.bilibili.com/site/getCoin"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
     obj = r.json()
 
     global msg
@@ -90,7 +82,7 @@ def get_coin_log():
     filter by today's date to determine if the login reward was claimed.
     """
     url = f"{BASE_URL}/x/member/web/coin/log?jsonp=jsonp"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
     obj = r.json()
 
     global msg
@@ -116,10 +108,15 @@ def get_coin_log():
 
 def main():
     global msg
-    if not COOKIES:
+    if not RAW_COOKIES:
         return "No BILIBILI_COOKIES set"
+    if not COOKIES_MATCHED:
+        return (
+            "BILIBILI_COOKIES 格式异常：未识别到 SESSDATA、DedeUserID 等 Cookie 键，"
+            "请按 name=value; name=value 的形式重新粘贴"
+        )
 
-    if not net.open_route(SESSION, f"{BASE_URL}/"):
+    if not net.open_route(SESSION, f"{BASE_URL}/", impersonate="chrome"):
         return "无法连接网站"
 
     if not get_nav():

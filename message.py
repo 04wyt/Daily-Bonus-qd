@@ -29,19 +29,33 @@ FAILURE_MARKERS = (
     "签到可能失败",
     "签到结果未知",
     "无法获取 once 参数",
-    "今日未领取",
     "No UMA_COOKIES set",
     "No YAMIBO_USERNAME or YAMIBO_PASSWORD set",
     "No V2EX_COOKIES set",
     "No BILIBILI_COOKIES set",
     "No PICA_USERNAME or PICA_PASSWORD set",
     "No NETEASE_MUSIC_COOKIES set",
+    "V2EX_COOKIES 格式异常",
+    "BILIBILI_COOKIES 格式异常",
 )
 
+# Worth putting in the report, but not a check-in failure: Bilibili credits the
+# daily login coin to a real browser visit, so a headless visit usually cannot
+# claim it and the reward simply lands later when the account is used normally.
+WARNING_MARKERS = ("今日未领取",)
 
-def is_checkin_failure(result):
-    """Return True when a module's result reports a check-in/login failure."""
-    return any(marker in result for marker in FAILURE_MARKERS)
+OK = "ok"
+WARNING = "warning"
+FAILED = "failed"
+
+
+def module_status(result):
+    """Classify one module's output string."""
+    if any(marker in result for marker in FAILURE_MARKERS):
+        return FAILED
+    if any(marker in result for marker in WARNING_MARKERS):
+        return WARNING
+    return OK
 
 
 def run_module(main, attempts=3, delay=10):
@@ -50,14 +64,14 @@ def run_module(main, attempts=3, delay=10):
         try:
             result = main()
             result = str(result or "模块未返回结果")
-            return result, is_checkin_failure(result)
+            return result, module_status(result)
         except Exception as e:
             last_error = e
             if attempt < attempts:
                 time.sleep(delay)
 
     result = f"模块异常（重试 {attempts} 次后仍失败）：{last_error}"
-    return result, True
+    return result, FAILED
 
 
 def send_message(content, attempts=3, delay=15):
@@ -81,13 +95,16 @@ if __name__ == "__main__":
     )
     content_lst = []
     failed_modules = []
+    warned_modules = []
 
     def add_module(name, main):
-        result, failed = run_module(main)
-        status = "❌" if failed else "✅"
-        content_lst.append(f"{status}「{name}」\n{result}")
-        if failed:
+        result, status = run_module(main)
+        icon = {FAILED: "❌", WARNING: "⚠️", OK: "✅"}[status]
+        content_lst.append(f"{icon}「{name}」\n{result}")
+        if status == FAILED:
             failed_modules.append(name)
+        elif status == WARNING:
+            warned_modules.append(name)
 
     if os.environ.get("UMA_COOKIES"):
         add_module("賽馬娘每日簽到", uma.main)
@@ -110,6 +127,9 @@ if __name__ == "__main__":
     if failed_modules:
         content_lst.append("失败项目: " + "、".join(failed_modules))
         content_lst.append("⚠️ 本次存在签到/登录失败，请检查上方详情。")
+    elif warned_modules:
+        content_lst.append("提醒项目: " + "、".join(warned_modules))
+        content_lst.append("ℹ️ 以上项目未检测到异常，仅本次运行未领取到奖励，无需处理。")
     else:
         content_lst.append("✅ 本次已启用项目未检测到签到/登录失败。")
 

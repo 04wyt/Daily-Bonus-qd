@@ -9,27 +9,19 @@ import time
 
 from datetime import datetime, timedelta, timezone
 
-import requests
+from curl_cffi import requests as cffi_requests
 from lxml import html
 
 from checkin import net
 
 # cookies
-COOKIES = os.environ.get("V2EX_COOKIES")
-SESSION = requests.Session()
+RAW_COOKIES = os.environ.get("V2EX_COOKIES")
+SESSION = cffi_requests.Session()
 msg = []
 
 # Extract only needed cookies
 NEEDED_KEYS = ["PB3_SESSION", "A2", "V2EX_LANG", "V2EX_TAB"]
-_cookie_parts = []
-if COOKIES:
-    for pair in COOKIES.split(";"):
-        pair = pair.strip()
-        for key in NEEDED_KEYS:
-            if pair.startswith(f"{key}="):
-                _cookie_parts.append(pair)
-                break
-COOKIES = "; ".join(_cookie_parts)
+COOKIES, COOKIES_MATCHED = net.filter_cookies(RAW_COOKIES, NEEDED_KEYS)
 
 BASE_URL = "https://www.v2ex.com"
 
@@ -59,7 +51,7 @@ def get_once():
       - (once_token, False, "") if ready to claim
     """
     url = f"{BASE_URL}/mission/daily"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
 
     global msg
     if "你要查看的页面需要先登录" in r.text:
@@ -88,7 +80,7 @@ def check_in(once):
     The 302 redirect target page contains the reward text.
     """
     url = f"{BASE_URL}/mission/daily/redeem?once={once}"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
 
     global msg
     match = re.search(r"已成功领取每日登录奖励 (\d+) 铜币", r.text)
@@ -107,7 +99,7 @@ def check_in(once):
 def query_balance():
     """Query account balance and today's reward from /balance page."""
     url = f"{BASE_URL}/balance"
-    r = SESSION.get(url, headers=HEADERS)
+    r = SESSION.get(url, headers=HEADERS, impersonate="chrome")
     tree = html.fromstring(r.content)
 
     global msg
@@ -143,10 +135,15 @@ def query_balance():
 
 def main():
     global msg
-    if not COOKIES:
+    if not RAW_COOKIES:
         return "No V2EX_COOKIES set"
+    if not COOKIES_MATCHED:
+        return (
+            "V2EX_COOKIES 格式异常：未识别到 A2、PB3_SESSION 等 Cookie 键，"
+            "请按 name=value; name=value 的形式重新粘贴"
+        )
 
-    if not net.open_route(SESSION, f"{BASE_URL}/"):
+    if not net.open_route(SESSION, f"{BASE_URL}/", impersonate="chrome"):
         return "无法连接网站"
 
     once, _, _ = get_once()
@@ -180,7 +177,7 @@ def main():
     # the redeem response may be blocked by Cloudflare while the reward landed
     has_fail = any(m["name"] == "签到信息" and "失败" in m["value"] for m in msg)
     if has_fail and not has_reward:
-        r = SESSION.get(f"{BASE_URL}/mission/daily", headers=HEADERS)
+        r = SESSION.get(f"{BASE_URL}/mission/daily", headers=HEADERS, impersonate="chrome")
         if "每日登录奖励已领取" in r.text:
             msg = [m for m in msg if not (m["name"] == "签到信息" and "失败" in m["value"])]
             msg.append({"name": "签到信息", "value": "今日已签到"})

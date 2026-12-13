@@ -100,6 +100,14 @@ Yamibo 启用了百度 WAF JS 挑战，curl_cffi 无法执行 JS 会返回 405�
 
 在 Actions 页面点击 `Re-run` 重新运行即可。Cookie 可能过期，重新获取后更新 Secrets。
 
+**Bilibili 提示「登录奖励: 今日未领取」**
+
+这不是签到失败，工作流不会因此变红。B 站的每日登录币发给真人的首次访问，脚本 headless 访问通常触发不了，奖励会在你当天正常使用 B 站后到账。报告里会把它标成 ⚠️ 并列入「提醒项目」。
+
+**提示「V2EX_COOKIES 格式异常」/「BILIBILI_COOKIES 格式异常」**
+
+Secret 有值，但里面找不到脚本需要的 Cookie 键（V2EX 需要 `A2`、`PB3_SESSION`；Bilibili 需要 `SESSDATA`、`DedeUserID`）。按 `name=value; name=value` 的形式重新粘贴，不要带 `Cookie:` 前缀，也不要换行。
+
 ## 配置
 
 在仓库 Settings → Secrets → Actions 中添加以下环境变量，按需配置：
