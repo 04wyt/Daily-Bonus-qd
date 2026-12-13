@@ -9,13 +9,14 @@ DEFAULT_HEADERS = {
     "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
 }
 
-# A Cloudflare interstitial answers with one of these. The route is reachable,
-# but nothing useful gets through it, so callers must not treat it as healthy.
-BLOCKED_STATUS = frozenset({403, 429, 503})
-
-
 def open_route(session, url, headers=None, impersonate=None):
-    """Pre-flight the route: True when the site answers and does not block us."""
+    """Pre-flight the route: True when the site answers with an HTTP status below 500.
+
+    Only transport failure and a server error mean "unreachable". A 403 here is
+    usually a Cloudflare interstitial on the page being probed, which says
+    nothing about the endpoints the module actually uses, so it must not abort
+    the whole check-in.
+    """
     try:
         r = session.get(
             url,
@@ -25,7 +26,7 @@ def open_route(session, url, headers=None, impersonate=None):
         )
     except Exception:
         return False
-    return r.status_code < 500 and r.status_code not in BLOCKED_STATUS
+    return r.status_code < 500
 
 
 def filter_cookies(raw, keys):
