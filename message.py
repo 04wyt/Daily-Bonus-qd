@@ -37,10 +37,20 @@ FAILURE_MARKERS = (
     "No NETEASE_MUSIC_COOKIES set",
 )
 
-# Worth putting in the report, but not a check-in failure: Bilibili credits the
-# daily login coin to a real browser visit, so a headless visit usually cannot
-# claim it and the reward simply lands later when the account is used normally.
-WARNING_MARKERS = ("今日未领取",)
+# Conditions worth reporting that are not a broken check-in:
+#   - Bilibili credits the daily login coin to a real browser visit, so a
+#     headless visit usually cannot claim it; the reward lands later anyway.
+#   - V2EX answers without a session when its cookie has expired. That needs a
+#     human to paste a new cookie, but it is not something a retry can fix and
+#     it should not turn the whole run red.
+# These are matched before FAILURE_MARKERS, because "登录失败" is also a generic
+# failure marker and would otherwise win.
+WARNING_MARKERS = (
+    "今日未领取",
+    "Cookie 可能已经失效",
+    "无法获取 once 参数",
+    "请检查 Cookie 是否过期",
+)
 
 OK = "ok"
 WARNING = "warning"
@@ -49,10 +59,10 @@ FAILED = "failed"
 
 def module_status(result):
     """Classify one module's output string."""
-    if any(marker in result for marker in FAILURE_MARKERS):
-        return FAILED
     if any(marker in result for marker in WARNING_MARKERS):
         return WARNING
+    if any(marker in result for marker in FAILURE_MARKERS):
+        return FAILED
     return OK
 
 
@@ -127,7 +137,10 @@ if __name__ == "__main__":
         content_lst.append("⚠️ 本次存在签到/登录失败，请检查上方详情。")
     elif warned_modules:
         content_lst.append("提醒项目: " + "、".join(warned_modules))
-        content_lst.append("ℹ️ 以上项目未检测到异常，仅本次运行未领取到奖励，无需处理。")
+        content_lst.append(
+            "ℹ️ 以上项目本次未确认签到成功，通常是 Cookie 过期或奖励尚未到账。"
+            "需要处理时更新对应的 COOKIES secret 即可，不影响本次运行结果。"
+        )
     else:
         content_lst.append("✅ 本次已启用项目未检测到签到/登录失败。")
 

@@ -108,6 +108,14 @@ Yamibo 启用了百度 WAF JS 挑战，curl_cffi 无法执行 JS 会返回 405�
 
 Secret 有值，但里面找不到脚本熟悉的 Cookie 键。脚本仍会把原串发出去试一次；如果随后报「登录失败，Cookie 可能已经失效」，按 `name=value; name=value` 的形式重新粘贴即可，不要带 `Cookie:` 前缀，也不要换行。
 
+**Cookie 过期了会不会让工作流变红**
+
+不会。V2EX 的「Cookie 可能已经失效」「无法获取 once 参数」「请检查 Cookie 是否过期」都属于 ⚠️ 提醒，工作流退出码仍然是 0，只是报告里会列进「提醒项目」，Telegram 也会照常推送。想恢复签到，更新对应的 COOKIES secret 即可。
+
+只有真的连不上网站、模块抛异常、或者 secret 根本没配，才会把 run 弄成红色。
+
+V2EX 只需要 `A2` 一个 Cookie，实测单带 `A2` 就能登录成功；`PB3_SESSION` 过期很快，可以不带。
+
 ## 配置
 
 在仓库 Settings → Secrets → Actions 中添加以下环境变量，按需配置：
