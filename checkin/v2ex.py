@@ -138,9 +138,13 @@ def main():
     if not RAW_COOKIES:
         return "No V2EX_COOKIES set"
     if not COOKIES_MATCHED:
-        return (
-            "V2EX_COOKIES 格式异常：未识别到 A2、PB3_SESSION 等 Cookie 键，"
-            "请按 name=value; name=value 的形式重新粘贴"
+        # Unknown key names may still be valid cookies: send them as-is and let
+        # the login check decide, instead of refusing to try at all.
+        msg.append(
+            {
+                "name": "Cookie 提示",
+                "value": "未识别到 A2、PB3_SESSION 等键，已按原样发送；若登录失败请按 name=value; name=value 重新粘贴",
+            }
         )
 
     if not net.open_route(SESSION, f"{BASE_URL}/", impersonate="chrome"):

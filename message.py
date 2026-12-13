@@ -35,8 +35,6 @@ FAILURE_MARKERS = (
     "No BILIBILI_COOKIES set",
     "No PICA_USERNAME or PICA_PASSWORD set",
     "No NETEASE_MUSIC_COOKIES set",
-    "V2EX_COOKIES 格式异常",
-    "BILIBILI_COOKIES 格式异常",
 )
 
 # Worth putting in the report, but not a check-in failure: Bilibili credits the

@@ -111,9 +111,13 @@ def main():
     if not RAW_COOKIES:
         return "No BILIBILI_COOKIES set"
     if not COOKIES_MATCHED:
-        return (
-            "BILIBILI_COOKIES 格式异常：未识别到 SESSDATA、DedeUserID 等 Cookie 键，"
-            "请按 name=value; name=value 的形式重新粘贴"
+        # Unknown key names may still be valid cookies: send them as-is and let
+        # the login check decide, instead of refusing to try at all.
+        msg.append(
+            {
+                "name": "Cookie 提示",
+                "value": "未识别到 SESSDATA、DedeUserID 等键，已按原样发送",
+            }
         )
 
     if not net.open_route(SESSION, f"{BASE_URL}/", impersonate="chrome"):
